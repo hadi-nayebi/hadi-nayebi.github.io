@@ -5,7 +5,7 @@
 <title>Section Zero — live player</title>
 <style>html,body{margin:0;height:100%;background:#000;color:#fff;font:16px system-ui,sans-serif}
 #ver{position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:6px 10px;font:600 15px/1.3 system-ui,sans-serif;text-align:center;background:#1b5e20;color:#fff;display:none}
-#ver.old{background:#b71c1c}#ver small{font-weight:400;opacity:.9}
+#ver.old{background:#b71c1c}#ver.inbar{position:static;border-radius:8px;margin:0 0 8px}#ver small{font-weight:400;opacity:.9}
 #boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}</style>
 </head><body><div id="ver"></div><div id="boot">Starting the live player…</div>
 <script>
@@ -48,20 +48,21 @@ const CONFIG = {                       // the only video-specific lines: where t
   // VERSION BANNER (generic): version number = commits on the branch counted from CONFIG.versionBase (+1 per push),
   // readable push time, and a live LATEST / OUTDATED check against the branch head every 3 minutes.
   const verEl = document.getElementById('ver');
-  const when = d => new Date(d).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const when = d => new Date(d).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   const verOf = async c => {
     const r = await fetch('https://api.github.com/repos/' + repo + '/commits?per_page=1&sha=' + c, { cache: 'no-store' });
     if (!r.ok) throw Error('GitHub API ' + r.status);
     const m = /[?&]page=(\d+)>; rel="last"/.exec(r.headers.get('Link') || ''), j = await r.json();
     return { n: (m ? +m[1] : 1) - CONFIG.versionBase + 1, date: j[0].commit.committer.date, sha: j[0].sha };
   };
+  const vn = v => v.n >= 1 ? 'v' + v.n : 'pre-v1';
   const showVer = (mine, head) => {
     const latest = !head || head.sha === mine.sha;
     verEl.className = latest ? '' : 'old'; verEl.style.display = 'block';
     verEl.innerHTML = latest
-      ? `v${mine.n} · pushed ${when(mine.date)} · LATEST <small>(${mine.sha.slice(0, 7)})</small>`
-      : `OUTDATED: watching v${mine.n} (pushed ${when(mine.date)}) · newest is v${head.n}, pushed ${when(head.date)} · RELOAD`;
-    document.title = (latest ? '' : 'OUTDATED · ') + `v${mine.n} · ${CONFIG.title}`;
+      ? `${vn(mine)} · pushed ${when(mine.date)} · LATEST <small>(${mine.sha.slice(0, 7)})</small>`
+      : `OUTDATED: watching ${vn(mine)} (pushed ${when(mine.date)}) · newest is ${vn(head)}, pushed ${when(head.date)} · RELOAD`;
+    document.title = (latest ? '' : 'OUTDATED · ') + `${vn(mine)} · ${CONFIG.title}`;
   };
   say('Finding the newest version on GitHub…');
   let sha = q.get('sha'), note = '', tree = null;
@@ -105,11 +106,22 @@ const CONFIG = {                       // the only video-specific lines: where t
   }
   let mine = null;
   if (sha) { try { mine = await verOf(sha); showVer(mine, q.get('sha') ? await verOf(branch) : null); } catch (e) { note += ' · version check: ' + e.message; } }
-  const version = (mine ? `v${mine.n} · pushed ${when(mine.date)} · ` : '') + `${scene} · ${branch}@${ref.slice(0, 7)}` + note;
+  const version = (mine ? `${vn(mine)} · pushed ${when(mine.date)} · ` : '') + `${scene} · ${branch}@${ref.slice(0, 7)}` + note;
   if (mine) {
     const check = async () => { try { const h = await api('/commits/' + encodeURIComponent(branch), 'application/vnd.github.sha'); if (h !== mine.sha) showVer(mine, await verOf(h)); } catch (e) {} };
     setInterval(check, 180000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   }
   await MuseLive.start({ spec, sceneUrl, title: CONFIG.title, version, t: q.get('t'), review });
+  // the player rebuilds the page body: put the version line back. Above the picture when there is room (phone,
+  // portrait); otherwise as the first line of the control bar, so it never covers the picture.
+  if (mine) {
+    const place = () => {
+      const st = document.getElementById('stage'), bar = document.getElementById('ml-ui');
+      document.body.append(verEl); verEl.classList.remove('inbar');
+      const top = st ? st.getBoundingClientRect().top : 0;
+      if (top < verEl.offsetHeight + 4 && bar) { verEl.classList.add('inbar'); bar.prepend(verEl); }
+    };
+    place(); addEventListener('resize', place);
+  }
 })().catch(e => { document.body.innerHTML = '<div id="boot">Could not start: ' + String(e.message || e).replace(/</g, '&lt;') + '</div>'; window.museError = String(e.message || e); });
 </script></body></html>
