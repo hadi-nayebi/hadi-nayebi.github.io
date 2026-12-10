@@ -2,6 +2,12 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Section Zero — live player</title>
 <style>html,body{margin:0;height:100%;background:#000;color:#fff;font:16px system-ui,sans-serif}
 #ver{position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:6px 10px;font:600 15px/1.3 system-ui,sans-serif;text-align:center;background:#1b5e20;color:#fff;display:none}
@@ -111,10 +117,11 @@ const CONFIG = {                       // the only video-specific lines: where t
     const check = async () => { try { const h = await api('/commits/' + encodeURIComponent(branch), 'application/vnd.github.sha'); if (h !== mine.sha) showVer(mine, await verOf(h)); } catch (e) {} };
     setInterval(check, 180000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   }
-  await MuseLive.start({ spec, sceneUrl, title: CONFIG.title, version, t: q.get('t'), review });
-  // the player rebuilds the page body: put the version line back. Above the picture when there is room (phone,
-  // portrait); otherwise as the first line of the control bar, so it never covers the picture.
-  if (mine) {
+  // the player mounts the version line itself (strip on top in portrait, small corner chip in landscape)
+  await MuseLive.start({ spec, sceneUrl, title: CONFIG.title, version, t: q.get('t'), review, badge: mine ? verEl : null });
+  // older players rebuild the page body without mounting it: put the version line back above the picture or in
+  // the control bar, so it never covers the picture.
+  if (mine && !document.getElementById('ml-badge')) {
     const place = () => {
       const st = document.getElementById('stage'), bar = document.getElementById('ml-ui');
       document.body.append(verEl); verEl.classList.remove('inbar');
