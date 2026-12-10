@@ -168,7 +168,8 @@ for (const file of publicHtml) {
     }
   }
 
-  if (!redirect && !explorable && !/components\.js(?:\?[^"']*)?["']/i.test(html)) {
+  const standalonePlayer = fileRel === 'workshop/direction/index.html';
+  if (!redirect && !explorable && !standalonePlayer && !/components\.js(?:\?[^"']*)?["']/i.test(html)) {
     errors.push(`${fileRel}: missing shared components.js`);
   }
 
