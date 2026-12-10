@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Section Zero — live player</title>
+<style>html,body{margin:0;height:100%;background:#000;color:#fff;font:16px system-ui,sans-serif}
+#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}</style>
+</head><body><div id="boot">Starting the live player…</div>
+<script>
+'use strict';
+/* Thin, video-agnostic launcher. Everything it plays lives on the video's GitHub branch (single source of truth):
+ * player.js + audio.js + live.js (+ review-overlay.js), the scene JSON and every asset are loaded LIVE from
+ * raw.githubusercontent.com. Nothing is copied here.
+ * Freshness: the branch's newest commit SHA is read from the GitHub API and code + scene are loaded at that SHA
+ * (immutable URLs, so a push shows on the next reload). Each asset is pinned to the commit where its current
+ * content was first seen (from the git tree's blob SHAs), so unchanged assets stay cached (sw.js) across pushes.
+ * URL options: ?t=<seconds | beat id e.g. B021>  &scene=<scene file>  &branch=<branch>  &sha=<commit>  &review=0
+ */
+const CONFIG = {                       // the only video-specific lines: where this video's branch lives
+  repo: 'hadi-nayebi/hadosh-production-contexts',
+  branch: 'muse/section-zero-polish',
+  root: 'section-zero/muse-polish/system',
+  scene: 'section-zero-b001-035.final.json',
+  title: 'Section Zero',
+};
+(async () => {
+  const q = new URLSearchParams(location.search), boot = document.getElementById('boot');
+  const say = s => { boot.textContent = s; };
+  const repo = q.get('repo') || CONFIG.repo, branch = q.get('branch') || CONFIG.branch;
+  const scene = q.get('scene') || CONFIG.scene;
+  // cache worker first (keeps immutable commit-pinned files); never blocks start for long
+  if ('serviceWorker' in navigator) {
+    try {
+      await navigator.serviceWorker.register('sw.js');
+      if (!navigator.serviceWorker.controller)
+        await Promise.race([new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })), new Promise(r => setTimeout(r, 3000))]);
+    } catch (e) { /* plays without the cache */ }
+  }
+  const api = async (path, accept) => {
+    const r = await fetch('https://api.github.com/repos/' + repo + path, { headers: { Accept: accept || 'application/vnd.github+json' }, cache: 'no-store' });
+    if (!r.ok) throw Error('GitHub API ' + r.status + (r.status === 403 || r.status === 429 ? ' (hourly limit reached)' : ''));
+    return accept === 'application/vnd.github.sha' ? (await r.text()).trim() : r.json();
+  };
+  say('Finding the newest version on GitHub…');
+  let sha = q.get('sha'), note = '', tree = null;
+  try { if (!sha) sha = await api('/commits/' + encodeURIComponent(branch), 'application/vnd.github.sha'); }
+  catch (e) { note = ' · ' + e.message + ': using the branch name, may be up to 5 min behind'; }
+  const ref = sha || branch, raw = (c, p) => `https://raw.githubusercontent.com/${repo}/${c}/${p}`;
+  const base = raw(ref, CONFIG.root + '/');
+  const run = async (path, optional) => {           // raw serves text/plain + nosniff, so run code from a blob
+    const r = await fetch(base + path);
+    if (!r.ok) { if (optional) return false; throw Error(path + ' ' + r.status); }
+    const u = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
+    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(Error(path)); document.head.append(s); });
+    return true;
+  };
+  say('Loading the player…');
+  await run('compiler/v2/player.js'); await run('compiler/v2/audio.js'); await run('compiler/v2/live.js');
+  const review = q.get('review') !== '0' && await run('capture/review-overlay.js', true);
+  say('Loading the scene…');
+  const sceneUrl = base + 'scenes/' + scene;
+  const sr = await fetch(sceneUrl); if (!sr.ok) throw Error('scene ' + scene + ' ' + sr.status);
+  const spec = await sr.json();
+  // pin every asset to an immutable URL; reuse the commit an unchanged blob was first seen at (stays cached)
+  if (sha) {
+    try {
+      const t = await api('/git/trees/' + sha + '?recursive=1');
+      tree = new Map(t.tree.filter(x => x.type === 'blob').map(x => [x.path, x.sha]));
+    } catch (e) { note += ' · ' + e.message + ': assets loaded at this commit (no cache reuse)'; }
+    const key = 'muse-live:' + repo, seen = JSON.parse(localStorage.getItem(key) || '{}');
+    const sceneDir = new URL('scenes/', base);
+    for (const a of Object.values(spec.assets || {})) {
+      const abs = new URL(a.src, sceneDir).href, path = abs.slice(raw(ref, '').length);
+      const blob = tree && tree.get(path); let c = sha;
+      if (blob && seen[path] && seen[path][0] === blob) c = seen[path][1];
+      if (blob) seen[path] = [blob, c];
+      a.src = raw(c, path);
+    }
+    try { localStorage.setItem(key, JSON.stringify(seen)); } catch (e) {}
+  } else {
+    const sceneDir = new URL('scenes/', base);
+    for (const a of Object.values(spec.assets || {})) a.src = new URL(a.src, sceneDir).href;
+  }
+  const version = `${scene} · ${branch}@${ref.slice(0, 7)}` + note;
+  await MuseLive.start({ spec, sceneUrl, title: CONFIG.title, version, t: q.get('t'), review });
+})().catch(e => { document.body.innerHTML = '<div id="boot">Could not start: ' + String(e.message || e).replace(/</g, '&lt;') + '</div>'; window.museError = String(e.message || e); });
+</script></body></html>
