@@ -1,0 +1,22 @@
+{
+  "title": "Direction · Beats 1–10",
+  "frame": [
+    1280,
+    720
+  ],
+  "fps": 30,
+  "frameCount": 1460,
+  "assets": {
+    "workshop-score": {
+      "src": "assets/audio/workshop-underscore.mp3",
+      "archiveMember": "workshop-score.mp3 · continuous crossfaded score"
+    }
+  },
+  "units": [
+    {
+      "id": "one-number-workshop",
+      "src": "one-number-workshop.r6.json"
+    }
+  ],
+  "revision": "Beats 1–10 · r6"
+}
