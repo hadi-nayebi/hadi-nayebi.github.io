@@ -1211,7 +1211,7 @@ async function init() {
   const revision = units.length === 1 ? units[0].revision : manifest.revision;
   if (revision) {
     const badge = document.querySelector('#cut-revision');
-    badge.textContent = 'Beats 1–10 · ' + revision;
+    badge.textContent = revision;
     badge.hidden = false;
   }
   ready = true;
