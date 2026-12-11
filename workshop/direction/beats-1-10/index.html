@@ -21,7 +21,9 @@
 #clock{font:500 12px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
 #wide{font-size:24px!important}
 #wide[hidden]{display:none}
-</style></head><body><main id="screen" aria-label="Film"><div id="film"></div><button id="action" hidden aria-label="Play"><span class="play"></span></button><input id="folder" type="file" webkitdirectory multiple><output id="message" hidden></output>
+#cut-revision{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(9px,env(safe-area-inset-left));margin:0;padding:4px 7px;color:white;background:#03060beb;border-radius:4px;font:600 12px/1.2 system-ui;pointer-events:none}
+#cut-revision[hidden]{display:none}
+</style></head><body><main id="screen" aria-label="Film"><div id="film"></div><output id="cut-revision" aria-label="Cut version" hidden></output><button id="action" hidden aria-label="Play"><span class="play"></span></button><input id="folder" type="file" webkitdirectory multiple><output id="message" hidden></output>
 <div id="transport" role="group" aria-label="Playback controls" hidden>
 <button id="playback" type="button">Play</button>
 <button id="back" type="button" aria-label="Back 5 seconds">−5s</button>
@@ -1206,6 +1208,12 @@ async function init() {
   }
   if (document.fonts?.ready) await document.fonts.ready;
   if (!duration) throw Error('No playable units in review range');
+  const revision = units.length === 1 ? units[0].revision : manifest.revision;
+  if (revision) {
+    const badge = document.querySelector('#cut-revision');
+    badge.textContent = 'Beats 1–10 · ' + revision;
+    badge.hidden = false;
+  }
   ready = true;
   paint(0);
   scrubber.max = duration;
