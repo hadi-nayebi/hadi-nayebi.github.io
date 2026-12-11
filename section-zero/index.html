@@ -113,7 +113,10 @@ const CONFIG = {                       // the only video-specific lines: where t
   say('Loading the scene…');
   const sceneUrl = base + 'scenes/' + scene;
   const sr = await fetch(sceneUrl); if (!sr.ok) throw Error('scene ' + scene + ' ' + sr.status);
-  const spec = await sr.json();
+  let spec = await sr.json();
+  // a scene split into a root + fragment files is joined first (generic $include, MuseScene.resolveIncludes in player.js);
+  // fragments load from the same commit, and every asset (root or fragment) is pinned below
+  if (window.MuseScene && MuseScene.resolveIncludes) spec = await MuseScene.resolveIncludes(spec, sceneUrl);
   // pin every asset to an immutable URL; reuse the commit an unchanged blob was first seen at (stays cached)
   if (sha) {
     const key = 'muse-live:' + repo, seen = JSON.parse(localStorage.getItem(key) || '{}');
