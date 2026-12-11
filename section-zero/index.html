@@ -12,7 +12,7 @@
 <style>html,body{margin:0;height:100%;background:#000;color:#fff;font:16px system-ui,sans-serif}
 #ver{position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:6px 10px;font:600 15px/1.3 system-ui,sans-serif;text-align:center;background:#1b5e20;color:#fff;display:none}
 #ver.old{background:#b71c1c}#ver.unk{background:#e0a100;color:#1a1200}#ver.inbar{position:static;border-radius:8px;margin:0 0 8px}#ver small{font-weight:400;opacity:.9}
-#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}</style>
+#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:left;padding:20px;background:#1c1a17;color:#f3ead8;font:19px/1.5 Verdana,Tahoma,system-ui,sans-serif}</style>
 </head><body><div id="ver"></div><div id="boot">Starting the live player…</div>
 <script>
 'use strict';
@@ -31,6 +31,7 @@ const CONFIG = {                       // the only video-specific lines: where t
   scene: 'section-zero-b001-035.final.json',
   title: 'Section Zero',
   versionBase: 720,             // branch commit count at v1 (fe7269d, 2026-12-10)
+  changelog: 'section-zero/muse-polish/CHANGELOG.json',   // change-log cards shown while loading (data on the branch)
 };
 (async () => {
   const q = new URLSearchParams(location.search), boot = document.getElementById('boot');
@@ -153,7 +154,8 @@ const CONFIG = {                       // the only video-specific lines: where t
   };
   setInterval(check, 30000); document.addEventListener('visibilitychange', check);
   // the player mounts the version line itself (strip on top in portrait, small corner chip in landscape)
-  await MuseLive.start({ spec, sceneUrl, title: CONFIG.title, version, t: q.get('t'), review, badge: verEl });
+  await MuseLive.start({ spec, sceneUrl, title: CONFIG.title, version, t: q.get('t'), review, badge: verEl,
+    changelogUrl: CONFIG.changelog ? raw(ref, CONFIG.changelog) : null });
   // older players rebuild the page body without mounting it: put the version line back above the picture or in
   // the control bar, so it never covers the picture.
   if (!document.getElementById('ml-badge')) {
